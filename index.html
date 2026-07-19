@@ -1,0 +1,1937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a472a">
+    <title>PaleoQuest: Lost World 🌍🦖</title>
+    <link rel="manifest" href="data:application/json;base64,eyJuYW1lIjoiUGFsZW9RdWVzdDogTG9zdCBXb3JsZCIsInNob3J0X25hbWUiOiJQYWxlb1F1ZXN0Iiwic3RhcnRfdXJsIjoiLiIsImRpc3BsYXkiOiJzdGFuZGFsb25lIiwiYmFja2dyb3VuZF9jb2xvciI6IiMxYTQ3MmEiLCJ0aGVtZV9jb2xvciI6IiMxYTQ3MmEifQ==">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { overflow: hidden; background: #0a0a0a; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #fff; }
+        #renderCanvas { width: 100%; height: 100vh; display: block; touch-action: none; }
+
+        /* UI Overlay System */
+        .ui-layer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 100; }
+        .ui-layer > * { pointer-events: auto; }
+
+        /* Main Menu */
+        #mainMenu {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #0d1f0d 0%, #1a472a 50%, #0d2818 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 1000; transition: opacity 0.5s;
+        }
+        #mainMenu.hidden { opacity: 0; pointer-events: none; }
+        .game-title {
+            font-size: clamp(2rem, 8vw, 5rem); font-weight: 900;
+            text-shadow: 0 0 30px rgba(76, 175, 80, 0.5), 0 4px 8px rgba(0,0,0,0.5);
+            margin-bottom: 10px; text-align: center; letter-spacing: 2px;
+        }
+        .game-subtitle { font-size: clamp(1rem, 3vw, 1.5rem); color: #a5d6a7; margin-bottom: 40px; }
+        .menu-btn {
+            background: linear-gradient(145deg, #2e7d32, #1b5e20);
+            border: 2px solid #4caf50; color: white; padding: 15px 50px;
+            font-size: 1.2rem; border-radius: 50px; cursor: pointer;
+            margin: 8px; transition: all 0.3s; text-transform: uppercase;
+            font-weight: bold; letter-spacing: 1px; box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            min-width: 250px;
+        }
+        .menu-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(76, 175, 80, 0.4); }
+        .menu-btn.secondary { background: linear-gradient(145deg, #455a64, #37474f); border-color: #78909c; }
+        .dino-emoji { font-size: 4rem; margin-bottom: 20px; animation: bounce 2s infinite; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+        /* HUD */
+        #hud {
+            position: fixed; top: 0; left: 0; width: 100%; padding: 10px;
+            background: linear-gradient(180deg, rgba(0,0,0,0.8) 0%, transparent 100%);
+            display: none; z-index: 200;
+        }
+        #hud.active { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; }
+        .hud-panel {
+            background: rgba(0, 20, 0, 0.85); border: 1px solid #2e7d32;
+            border-radius: 12px; padding: 8px 14px; backdrop-filter: blur(10px);
+            display: flex; align-items: center; gap: 8px; font-size: 0.9rem;
+        }
+        .hud-icon { font-size: 1.3rem; }
+        .hud-value { font-weight: bold; color: #81c784; }
+
+        /* Bottom Action Bar */
+        #actionBar {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            background: linear-gradient(0deg, rgba(0,0,0,0.9) 0%, transparent 100%);
+            padding: 15px; display: none; justify-content: center; gap: 10px;
+            z-index: 200; flex-wrap: wrap;
+        }
+        #actionBar.active { display: flex; }
+        .action-btn {
+            background: rgba(30, 60, 30, 0.9); border: 2px solid #4caf50;
+            color: white; padding: 12px 20px; border-radius: 12px;
+            cursor: pointer; font-size: 0.9rem; transition: all 0.2s;
+            display: flex; flex-direction: column; align-items: center; gap: 4px;
+            min-width: 70px;
+        }
+        .action-btn .icon { font-size: 1.5rem; }
+        .action-btn:hover, .action-btn.active { background: rgba(76, 175, 80, 0.3); transform: scale(1.05); }
+
+        /* Panels */
+        .panel {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: linear-gradient(145deg, #1a1a2e, #16213e);
+            border: 2px solid #4caf50; border-radius: 20px;
+            padding: 25px; max-width: 90vw; max-height: 85vh; overflow-y: auto;
+            z-index: 500; display: none; box-shadow: 0 0 50px rgba(0,0,0,0.8);
+            min-width: 320px;
+        }
+        .panel.active { display: block; animation: panelIn 0.3s ease; }
+        @keyframes panelIn { from { opacity: 0; transform: translate(-50%, -45%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+        .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .panel-title { font-size: 1.5rem; color: #81c784; }
+        .close-btn { background: none; border: none; color: #fff; font-size: 1.5rem; cursor: pointer; }
+
+        /* Inventory Grid */
+        .inventory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 10px; }
+        .inv-item {
+            background: rgba(255,255,255,0.05); border: 1px solid #333;
+            border-radius: 10px; padding: 10px; text-align: center; cursor: pointer;
+            transition: all 0.2s; position: relative;
+        }
+        .inv-item:hover { border-color: #4caf50; background: rgba(76, 175, 80, 0.1); }
+        .inv-item .item-icon { font-size: 2rem; }
+        .inv-item .item-count { position: absolute; bottom: 4px; right: 4px; background: #2e7d32; border-radius: 8px; padding: 2px 6px; font-size: 0.75rem; font-weight: bold; }
+        .inv-item .item-name { font-size: 0.7rem; margin-top: 4px; color: #aaa; }
+
+        /* Research Tree */
+        .research-branch { margin-bottom: 20px; }
+        .branch-title { color: #ffb74d; font-size: 1.1rem; margin-bottom: 10px; display: flex; align-items: center; gap: 8px; }
+        .research-item {
+            background: rgba(255,255,255,0.03); border: 1px solid #444;
+            border-radius: 10px; padding: 12px; margin-bottom: 8px;
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .research-item:hover { border-color: #4caf50; }
+        .research-item.unlocked { border-color: #4caf50; background: rgba(76, 175, 80, 0.1); }
+        .research-item.locked { opacity: 0.5; cursor: not-allowed; }
+        .research-info h4 { color: #fff; margin-bottom: 4px; }
+        .research-info p { font-size: 0.8rem; color: #aaa; }
+        .research-cost { display: flex; gap: 10px; align-items: center; }
+        .cost-tag { background: rgba(255, 193, 7, 0.2); border: 1px solid #ffc107; color: #ffc107; padding: 4px 10px; border-radius: 15px; font-size: 0.8rem; }
+
+        /* Dinosaur Collection */
+        .dino-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 15px; }
+        .dino-card {
+            background: linear-gradient(145deg, #1e1e2f, #252540);
+            border: 2px solid #333; border-radius: 15px; padding: 15px;
+            text-align: center; transition: all 0.3s; cursor: pointer;
+        }
+        .dino-card:hover { transform: translateY(-5px); border-color: #4caf50; }
+        .dino-card .dino-avatar { font-size: 3rem; margin-bottom: 8px; }
+        .dino-card h4 { color: #81c784; margin-bottom: 4px; }
+        .dino-card .rarity { font-size: 0.75rem; padding: 3px 10px; border-radius: 10px; display: inline-block; margin-bottom: 8px; }
+        .rarity-common { background: rgba(158, 158, 158, 0.2); color: #9e9e9e; }
+        .rarity-rare { background: rgba(33, 150, 243, 0.2); color: #2196f3; }
+        .rarity-epic { background: rgba(156, 39, 176, 0.2); color: #9c27b0; }
+        .rarity-legendary { background: rgba(255, 152, 0, 0.2); color: #ff9800; }
+        .rarity-mythic { background: rgba(244, 67, 54, 0.2); color: #f44336; }
+        .dino-stats { font-size: 0.8rem; color: #aaa; }
+
+        /* Building Grid (Sanctuary) */
+        .sanctuary-view { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; max-width: 500px; margin: 0 auto; }
+        .sanctuary-cell {
+            aspect-ratio: 1; background: rgba(76, 175, 80, 0.1);
+            border: 1px dashed #4caf50; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.5rem; cursor: pointer; transition: all 0.2s;
+        }
+        .sanctuary-cell:hover { background: rgba(76, 175, 80, 0.3); }
+        .sanctuary-cell.occupied { border-style: solid; background: rgba(76, 175, 80, 0.2); }
+
+        /* Building Shop */
+        .building-list { display: flex; flex-direction: column; gap: 10px; }
+        .building-option {
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(255,255,255,0.03); border: 1px solid #444;
+            border-radius: 12px; padding: 12px; cursor: pointer; transition: all 0.2s;
+        }
+        .building-option:hover { border-color: #4caf50; }
+        .building-option .b-icon { font-size: 2rem; }
+        .building-option .b-info { flex: 1; }
+        .building-option .b-info h4 { margin-bottom: 4px; }
+        .building-option .b-info p { font-size: 0.8rem; color: #aaa; }
+        .building-option .b-cost { color: #ffc107; font-weight: bold; }
+
+        /* Quest Panel */
+        .quest-item {
+            background: rgba(255,255,255,0.03); border: 1px solid #444;
+            border-radius: 10px; padding: 12px; margin-bottom: 10px;
+        }
+        .quest-item h4 { color: #81c784; margin-bottom: 6px; }
+        .quest-progress { background: #333; border-radius: 10px; height: 8px; margin-top: 8px; overflow: hidden; }
+        .quest-progress-bar { background: linear-gradient(90deg, #4caf50, #81c784); height: 100%; border-radius: 10px; transition: width 0.5s; }
+        .quest-reward { font-size: 0.8rem; color: #ffc107; margin-top: 6px; }
+
+        /* Event Notification */
+        #eventNotification {
+            position: fixed; top: 80px; left: 50%; transform: translateX(-50%);
+            background: linear-gradient(145deg, #b71c1c, #c62828);
+            border: 2px solid #f44336; border-radius: 15px;
+            padding: 15px 30px; z-index: 600; display: none;
+            box-shadow: 0 4px 20px rgba(244, 67, 54, 0.4);
+            animation: eventPulse 2s infinite;
+        }
+        #eventNotification.active { display: block; }
+        @keyframes eventPulse { 0%, 100% { box-shadow: 0 4px 20px rgba(244, 67, 54, 0.4); } 50% { box-shadow: 0 4px 40px rgba(244, 67, 54, 0.8); } }
+
+        /* Modal Overlay */
+        #modalOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 400; display: none;
+        }
+        #modalOverlay.active { display: block; }
+
+        /* Touch Controls for Mobile */
+        #touchControls {
+            position: fixed; bottom: 100px; right: 20px;
+            display: none; z-index: 200;
+        }
+        #touchControls.active { display: block; }
+        .touch-btn {
+            width: 60px; height: 60px; background: rgba(255,255,255,0.15);
+            border: 2px solid rgba(255,255,255,0.3); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.5rem; color: white; backdrop-filter: blur(5px);
+        }
+        .touch-pad { position: relative; width: 150px; height: 150px; }
+        .touch-pad .touch-btn { position: absolute; }
+        .touch-up { top: 0; left: 50%; transform: translateX(-50%); }
+        .touch-down { bottom: 0; left: 50%; transform: translateX(-50%); }
+        .touch-left { left: 0; top: 50%; transform: translateY(-50%); }
+        .touch-right { right: 0; top: 50%; transform: translateY(-50%); }
+
+        /* Discovery Popup */
+        #discoveryPopup {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: linear-gradient(145deg, #1a237e, #283593);
+            border: 3px solid #ffd700; border-radius: 20px;
+            padding: 30px; text-align: center; z-index: 700; display: none;
+            box-shadow: 0 0 60px rgba(255, 215, 0, 0.3);
+        }
+        #discoveryPopup.active { display: block; animation: discoveryIn 0.5s ease; }
+        @keyframes discoveryIn { from { transform: translate(-50%, -50%) scale(0.5); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+        .discovery-icon { font-size: 4rem; margin-bottom: 15px; }
+        .discovery-title { font-size: 1.5rem; color: #ffd700; margin-bottom: 10px; }
+        .discovery-desc { color: #c5cae9; margin-bottom: 20px; }
+
+        /* Island Selector */
+        .island-list { display: flex; flex-direction: column; gap: 10px; }
+        .island-option {
+            display: flex; align-items: center; gap: 15px;
+            background: rgba(255,255,255,0.03); border: 1px solid #444;
+            border-radius: 12px; padding: 15px; cursor: pointer; transition: all 0.2s;
+        }
+        .island-option:hover, .island-option.selected { border-color: #4caf50; background: rgba(76, 175, 80, 0.1); }
+        .island-option.locked { opacity: 0.4; cursor: not-allowed; }
+        .island-icon { font-size: 2.5rem; }
+        .island-info h4 { margin-bottom: 4px; }
+        .island-info p { font-size: 0.8rem; color: #aaa; }
+
+        /* XP Bar */
+        .xp-bar-container {
+            width: 100%; max-width: 200px; background: #333; border-radius: 10px; height: 10px; overflow: hidden; margin-top: 4px;
+        }
+        .xp-bar { height: 100%; background: linear-gradient(90deg, #2196f3, #03a9f4); border-radius: 10px; transition: width 0.5s; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1a1a2e; }
+        ::-webkit-scrollbar-thumb { background: #4caf50; border-radius: 4px; }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .hud-panel { font-size: 0.75rem; padding: 6px 10px; }
+            .action-btn { padding: 10px 14px; min-width: 60px; font-size: 0.8rem; }
+            .panel { padding: 15px; min-width: 280px; }
+            .dino-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        /* Loading Screen */
+        #loadingScreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #0a0a0a; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 2000;
+        }
+        .loading-spinner {
+            width: 60px; height: 60px; border: 4px solid #1a472a;
+            border-top-color: #4caf50; border-radius: 50%;
+            animation: spin 1s linear infinite; margin-bottom: 20px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text { color: #4caf50; font-size: 1.2rem; }
+
+        /* Notification Toast */
+        .toast {
+            position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.9); border: 1px solid #4caf50;
+            border-radius: 10px; padding: 12px 24px; z-index: 800;
+            animation: toastIn 0.3s ease, toastOut 0.3s ease 2.7s forwards;
+        }
+        @keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(20px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+        @keyframes toastOut { to { opacity: 0; transform: translateX(-50%) translateY(-20px); } }
+    </style>
+    <script src="https://cdn.babylonjs.com/babylon.js"></script>
+    <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+</head>
+<body>
+    <canvas id="renderCanvas"></canvas>
+
+    <!-- Loading Screen -->
+    <div id="loadingScreen">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">Loading PaleoQuest...</div>
+    </div>
+
+    <!-- Main Menu -->
+    <div id="mainMenu">
+        <div class="dino-emoji">🦖</div>
+        <div class="game-title">PALEOQUEST</div>
+        <div class="game-subtitle">Lost World 🌍</div>
+        <button class="menu-btn" onclick="game.startGame()">🎮 Play</button>
+        <button class="menu-btn secondary" onclick="game.showPanel('settingsPanel')">⚙️ Settings</button>
+        <button class="menu-btn secondary" onclick="game.showPanel('helpPanel')">❓ How to Play</button>
+        <div style="margin-top: 30px; font-size: 0.8rem; color: #666;">v1.0.0 | Offline Ready</div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <div class="hud-panel">
+                <span class="hud-icon">⭐</span>
+                <div>
+                    <div>Level <span class="hud-value" id="hudLevel">1</span></div>
+                    <div class="xp-bar-container"><div class="xp-bar" id="hudXP" style="width: 0%"></div></div>
+                </div>
+            </div>
+            <div class="hud-panel">
+                <span class="hud-icon">💵</span>
+                <span class="hud-value" id="hudCash">0</span>
+            </div>
+            <div class="hud-panel">
+                <span class="hud-icon">🪙</span>
+                <span class="hud-value" id="hudCoins">0</span>
+            </div>
+            <div class="hud-panel">
+                <span class="hud-icon">🦕</span>
+                <span class="hud-value" id="hudDinos">0</span>
+            </div>
+        </div>
+        <div class="hud-panel" id="visitorPanel" style="display: none;">
+            <span class="hud-icon">👥</span>
+            <div>
+                <div><span class="hud-value" id="hudVisitors">0</span> visitors</div>
+                <div style="font-size: 0.75rem; color: #aaa;">💵 <span id="hudIncome">0</span>/min</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Bar -->
+    <div id="actionBar">
+        <button class="action-btn" onclick="game.togglePanel('inventoryPanel')">
+            <span class="icon">🎒</span>
+            <span>Items</span>
+        </button>
+        <button class="action-btn" onclick="game.togglePanel('dinoPanel')">
+            <span class="icon">🦕</span>
+            <span>Dinos</span>
+        </button>
+        <button class="action-btn" onclick="game.togglePanel('researchPanel')">
+            <span class="icon">🔬</span>
+            <span>Research</span>
+        </button>
+        <button class="action-btn" onclick="game.togglePanel('sanctuaryPanel')">
+            <span class="icon">🏗️</span>
+            <span>Build</span>
+        </button>
+        <button class="action-btn" onclick="game.togglePanel('islandPanel')">
+            <span class="icon">🏝️</span>
+            <span>Islands</span>
+        </button>
+        <button class="action-btn" onclick="game.togglePanel('questPanel')">
+            <span class="icon">📜</span>
+            <span>Quests</span>
+        </button>
+        <button class="action-btn" onclick="game.togglePanel('vehiclePanel')">
+            <span class="icon">🚙</span>
+            <span>Ride</span>
+        </button>
+        <button class="action-btn secondary" onclick="game.togglePause()">
+            <span class="icon">⏸️</span>
+            <span>Menu</span>
+        </button>
+    </div>
+
+    <!-- Touch Controls -->
+    <div id="touchControls">
+        <div class="touch-pad">
+            <div class="touch-btn touch-up" ontouchstart="game.move('up')" ontouchend="game.stopMove()">▲</div>
+            <div class="touch-btn touch-down" ontouchstart="game.move('down')" ontouchend="game.stopMove()">▼</div>
+            <div class="touch-btn touch-left" ontouchstart="game.move('left')" ontouchend="game.stopMove()">◀</div>
+            <div class="touch-btn touch-right" ontouchstart="game.move('right')" ontouchend="game.stopMove()">▶</div>
+        </div>
+    </div>
+
+    <!-- Modal Overlay -->
+    <div id="modalOverlay" onclick="game.closeAllPanels()"></div>
+
+    <!-- Panels -->
+    <div id="inventoryPanel" class="panel">
+        <div class="panel-header">
+            <span class="panel-title">🎒 Inventory</span>
+            <button class="close-btn" onclick="game.closeAllPanels()">×</button>
+        </div>
+        <div class="inventory-grid" id="inventoryGrid"></div>
+    </div>
+
+    <div id="dinoPanel" class="panel">
+        <div class="panel-header">
+            <span class="panel-title">🦕 Dinosaurs</span>
+            <button class="close-btn" onclick="game.closeAllPanels()">×</button>
+        </div>
+        <div class="dino-grid" id="dinoGrid"></div>
+    </div>
+
+    <div id="researchPanel" class="panel">
+        <div class="panel-header">
+            <span class="panel-title">🔬 Research</span>
+            <button class="close-btn" onclick="game.closeAllPanels()">×</button>
+        </div>
+        <div id="researchTree"></div>
+    </div>
+
+    <div id="sanctuaryPanel" class="panel">
+        <div class="panel-header">
+            <span class="panel-title">🏗️ Sanctuary</span>
+            <button class="close-btn" onclick="game.closeAllPanels()">×</button>
+        </div>
+        <div style="text-align: center; margin-bottom: 15px;">
+            <div style="color: #81c784; font-size: 1.1rem;">Rating: <span id="sanctuaryRating">⭐ 0</span></div>
+            <div style="color: #aaa; font-size: 0.8rem;">Visitors: <span id="sanctuaryVisitors">0</span> | Income: 💵<span id="sanctuaryIncome">0</span>/min</div>
+        </div>
+        <div class="sanctuary-view" id="sanctuaryGrid"></div>
+        <div style="margin-top: 20px;">
+            <h4 style="color: #81c784; margin-bottom: 10px;">Buildings</h4>
+            <div class="building-list" id="buildingList"></div>
+        </div>
+    </div>
+
+    <div id="islandPanel" class="panel">
+        <div class="panel-header">
+            <span class="panel-title">🏝️ Islands</span>
+            <button class="close-btn" onclick="game.closeAllPanels()">×</button>
+        </div>
+        <div class="island-list" id="islandList"></div>
+    </div>
+
+    <div id="questPanel" class="panel">
+        <div class="panel-header">
+            <span class="panel-title">📜 Quests</span>
+            <button class="close-btn" onclick="game.closeAllPanels()">×</button>
+        </div>
+        <div id="questList"></div>
+    </div>
+
+    <div id="vehiclePanel" class="panel">
+        <div class="panel-header">
+            <span class="panel-title">🚙 Vehicles</span>
+            <button class="close-btn" onclick="game.closeAllPanels()">×</button>
+        </div>
+        <div id="vehicleList"></div>
+    </div>
+
+    <div id="settingsPanel" class="panel">
+        <div class="panel-header">
+            <span class="panel-title">⚙️ Settings</span>
+            <button class="close-btn" onclick="game.closeAllPanels()">×</button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 15px;">
+            <button class="menu-btn" onclick="game.saveGame(); game.showToast('💾 Game Saved!')">💾 Save Game</button>
+            <button class="menu-btn secondary" onclick="game.exportSave()">📤 Export Save</button>
+            <button class="menu-btn secondary" onclick="game.importSave()">📥 Import Save</button>
+            <button class="menu-btn secondary" onclick="game.resetGame()">🗑️ Reset Game</button>
+            <div style="color: #aaa; font-size: 0.8rem; text-align: center;">
+                Auto-save every 30 seconds
+            </div>
+        </div>
+    </div>
+
+    <div id="helpPanel" class="panel">
+        <div class="panel-header">
+            <span class="panel-title">❓ How to Play</span>
+            <button class="close-btn" onclick="game.closeAllPanels()">×</button>
+        </div>
+        <div style="line-height: 1.8; color: #ccc;">
+            <p><strong>🎮 Controls:</strong></p>
+            <p>• WASD / Arrow Keys to move (Desktop)</p>
+            <p>• Touch pad to move (Mobile)</p>
+            <p>• Click/Tap to interact with objects</p>
+            <p>• Space to gather resources</p>
+            <br>
+            <p><strong>🎯 Objectives:</strong></p>
+            <p>• Explore islands to find fossils</p>
+            <p>• Research dinosaurs in the lab</p>
+            <p>• Build a sanctuary for visitors</p>
+            <p>• Complete quests for rewards</p>
+            <p>• Unlock all 8 islands</p>
+            <br>
+            <p><strong>💡 Tips:</strong></p>
+            <p>• Different islands have different fossils</p>
+            <p>• Upgrade your pickaxe for better finds</p>
+            <p>• Keep your dinosaurs fed and happy</p>
+            <p>• Watch for random world events!</p>
+        </div>
+    </div>
+
+    <!-- Event Notification -->
+    <div id="eventNotification">
+        <div style="font-size: 1.3rem; font-weight: bold;" id="eventTitle">Event!</div>
+        <div style="font-size: 0.9rem;" id="eventDesc">Description</div>
+    </div>
+
+    <!-- Discovery Popup -->
+    <div id="discoveryPopup">
+        <div class="discovery-icon" id="discoveryIcon">🦴</div>
+        <div class="discovery-title" id="discoveryTitle">Discovery!</div>
+        <div class="discovery-desc" id="discoveryDesc">You found something amazing!</div>
+        <button class="menu-btn" onclick="game.closeDiscovery()">Awesome!</button>
+    </div>
+
+    <!-- Pause Menu -->
+    <div id="pauseMenu" class="panel">
+        <div class="panel-header">
+            <span class="panel-title">⏸️ Paused</span>
+            <button class="close-btn" onclick="game.togglePause()">×</button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+            <button class="menu-btn" onclick="game.togglePause()">▶️ Resume</button>
+            <button class="menu-btn secondary" onclick="game.showPanel('settingsPanel')">⚙️ Settings</button>
+            <button class="menu-btn secondary" onclick="game.showPanel('helpPanel')">❓ Help</button>
+            <button class="menu-btn secondary" onclick="game.returnToMenu()">🏠 Main Menu</button>
+        </div>
+    </div>
+
+    <script>
+
+// ==================== PALEOQUEST: LOST WORLD ====================
+// Game Engine & Logic
+
+class PaleoQuest {
+    constructor() {
+        this.canvas = document.getElementById('renderCanvas');
+        this.engine = null;
+        this.scene = null;
+        this.camera = null;
+        this.player = null;
+        this.islandMeshes = [];
+        this.fossilMeshes = [];
+        this.resourceMeshes = [];
+        this.dinoMeshes = [];
+        this.particleSystems = [];
+
+        // Game State
+        this.state = {
+            level: 1,
+            xp: 0,
+            xpToNext: 100,
+            cash: 500,
+            coins: 10,
+            currentIsland: 0,
+            unlockedIslands: [0],
+            inventory: {},
+            dinosaurs: [],
+            discoveredFossils: [],
+            buildings: [],
+            research: {},
+            vehicles: { atv: true, jeep: false, helicopter: false, boat: false, submarine: false },
+            currentVehicle: 'atv',
+            quests: [],
+            achievements: [],
+            visitorCount: 0,
+            sanctuaryRating: 0,
+            settings: { sound: true, music: true, quality: 'high' }
+        };
+
+        // Game Config
+        this.config = {
+            islands: [
+                { id: 0, name: 'Starter Island', emoji: '🏝️', desc: 'Begin your journey', biome: 'plains', unlockLevel: 1, color: '#4caf50' },
+                { id: 1, name: 'Dense Jungle', emoji: '🌴', desc: 'Thick vegetation hides rare fossils', biome: 'jungle', unlockLevel: 5, color: '#2e7d32' },
+                { id: 2, name: 'Volcanic Island', emoji: '🌋', desc: 'Dangerous but rewarding', biome: 'volcanic', unlockLevel: 15, color: '#d84315' },
+                { id: 3, name: 'Swamp Island', emoji: '🐊', desc: 'Marshes hide ancient secrets', biome: 'swamp', unlockLevel: 25, color: '#558b2f' },
+                { id: 4, name: 'Desert Island', emoji: '🏜️', desc: 'Ancient fossil beds in the sand', biome: 'desert', unlockLevel: 35, color: '#f9a825' },
+                { id: 5, name: 'Frozen Island', emoji: '❄️', desc: 'Ice caves preserve history', biome: 'frozen', unlockLevel: 50, color: '#0277bd' },
+                { id: 6, name: 'Lost World', emoji: '🦖', desc: 'Dangerous wildlife awaits', biome: 'prehistoric', unlockLevel: 70, color: '#6a1b9a' },
+                { id: 7, name: 'Mythic Island', emoji: '🐉', desc: 'Endgame secrets', biome: 'mythic', unlockLevel: 100, color: '#c62828' }
+            ],
+            dinosaurs: [
+                { id: 'velociraptor', name: 'Velociraptor', emoji: '🦖', rarity: 'common', biome: 'plains', requirements: { teeth: 5, claws: 2 }, income: 5, appeal: 10 },
+                { id: 'parasaurolophus', name: 'Parasaurolophus', emoji: '🦕', rarity: 'common', biome: 'plains', requirements: { vertebrae: 3, eggs: 1 }, income: 5, appeal: 10 },
+                { id: 'triceratops', name: 'Triceratops', emoji: '🦏', rarity: 'rare', biome: 'jungle', requirements: { skull: 1, teeth: 8, vertebrae: 5 }, income: 15, appeal: 30 },
+                { id: 'carnotaurus', name: 'Carnotaurus', emoji: '🐂', rarity: 'rare', biome: 'volcanic', requirements: { skull: 1, teeth: 10, claws: 4 }, income: 15, appeal: 30 },
+                { id: 'spinosaurus', name: 'Spinosaurus', emoji: '🦈', rarity: 'epic', biome: 'swamp', requirements: { skull: 1, teeth: 15, vertebrae: 8, dna: 50 }, income: 30, appeal: 60 },
+                { id: 'ankylosaurus', name: 'Ankylosaurus', emoji: '🐢', rarity: 'epic', biome: 'desert', requirements: { skull: 1, vertebrae: 10, eggs: 2, dna: 50 }, income: 30, appeal: 60 },
+                { id: 'trex', name: 'Tyrannosaurus Rex', emoji: '👑', rarity: 'legendary', biome: 'prehistoric', requirements: { skull: 1, teeth: 18, claws: 2, dna: 100 }, income: 80, appeal: 150 },
+                { id: 'giganotosaurus', name: 'Giganotosaurus', emoji: '🦖', rarity: 'legendary', biome: 'prehistoric', requirements: { skull: 1, teeth: 20, claws: 4, dna: 100 }, income: 80, appeal: 150 },
+                { id: 'mosasaurus', name: 'Mosasaurus', emoji: '🐋', rarity: 'mythic', biome: 'mythic', requirements: { skull: 1, teeth: 25, vertebrae: 15, dna: 200 }, income: 200, appeal: 400 }
+            ],
+            fossils: [
+                { id: 'skull', name: 'Skull Fossil', emoji: '💀', rarity: 'legendary', value: 100 },
+                { id: 'teeth', name: 'Dino Teeth', emoji: '🦷', rarity: 'common', value: 15 },
+                { id: 'vertebrae', name: 'Vertebrae', emoji: '🦴', rarity: 'common', value: 20 },
+                { id: 'claws', name: 'Claw Fossil', emoji: '☠️', rarity: 'rare', value: 50 },
+                { id: 'eggs', name: 'Dino Egg', emoji: '🥚', rarity: 'rare', value: 75 },
+                { id: 'dna', name: 'DNA Sample', emoji: '🧬', rarity: 'epic', value: 150 }
+            ],
+            resources: [
+                { id: 'meat', name: 'Meat', emoji: '🥩', type: 'food' },
+                { id: 'leaves', name: 'Leaves', emoji: '🌿', type: 'food' },
+                { id: 'wood', name: 'Wood', emoji: '🪵', type: 'material' },
+                { id: 'stone', name: 'Stone', emoji: '🪨', type: 'material' },
+                { id: 'metal', name: 'Metal', emoji: '⚙️', type: 'material' },
+                { id: 'fuel', name: 'Fuel', emoji: '⛽', type: 'material' }
+            ],
+            buildings: [
+                { id: 'fence', name: 'Fence', emoji: '🚧', cost: 100, rating: 1, desc: 'Basic enclosure' },
+                { id: 'platform', name: 'Viewing Platform', emoji: '🔭', cost: 250, rating: 3, desc: 'Visitors love views' },
+                { id: 'center', name: 'Visitor Center', emoji: '🏢', cost: 500, rating: 5, desc: 'Main attraction' },
+                { id: 'hotel', name: 'Hotel', emoji: '🏨', cost: 1000, rating: 8, desc: 'Luxury stays' },
+                { id: 'lab', name: 'Research Lab', emoji: '🔬', cost: 750, rating: 4, desc: 'Unlock technologies' },
+                { id: 'hatchery', name: 'Hatchery', emoji: '🥚', cost: 600, rating: 3, desc: 'Hatch dinosaurs' },
+                { id: 'ranch', name: 'Ranch', emoji: '🐄', cost: 400, rating: 2, desc: 'Produces meat' },
+                { id: 'farm', name: 'Farm', emoji: '🌾', cost: 400, rating: 2, desc: 'Grows leaves' },
+                { id: 'decoration', name: 'Decoration', emoji: '🌺', cost: 150, rating: 2, desc: 'Beautify your park' }
+            ],
+            research: [
+                { id: 'pickaxe1', name: 'Iron Pickaxe', branch: 'survival', cost: 200, desc: 'Better fossil finds', unlocked: false },
+                { id: 'pickaxe2', name: 'Diamond Pickaxe', branch: 'survival', cost: 800, desc: 'Rare fossil bonus', unlocked: false, requires: 'pickaxe1' },
+                { id: 'backpack', name: 'Large Backpack', branch: 'survival', cost: 300, desc: 'Carry more items', unlocked: false },
+                { id: 'dna_extract', name: 'DNA Extraction', branch: 'biology', cost: 500, desc: 'Extract DNA from fossils', unlocked: false },
+                { id: 'incubation', name: 'Egg Incubation', branch: 'biology', cost: 600, desc: 'Hatch eggs faster', unlocked: false },
+                { id: 'care', name: 'Dino Care', branch: 'biology', cost: 400, desc: 'Healthier dinosaurs', unlocked: false },
+                { id: 'jeep', name: 'Jeep Unlock', branch: 'engineering', cost: 1000, desc: 'Faster exploration', unlocked: false },
+                { id: 'heli', name: 'Helicopter', branch: 'engineering', cost: 2500, desc: 'Aerial scouting', unlocked: false, requires: 'jeep' },
+                { id: 'drone', name: 'Survey Drone', branch: 'engineering', cost: 1500, desc: 'Auto-find fossils', unlocked: false },
+                { id: 'fence2', name: 'Steel Fence', branch: 'security', cost: 500, desc: 'Stronger enclosures', unlocked: false },
+                { id: 'tracker', name: 'Tracking Chip', branch: 'security', cost: 700, desc: 'Find escaped dinos', unlocked: false },
+                { id: 'alarm', name: 'Escape Alarm', branch: 'security', cost: 900, desc: 'Prevent breakouts', unlocked: false }
+            ],
+            vehicles: [
+                { id: 'atv', name: 'ATV', emoji: '🏍️', speed: 1, cost: 0, desc: 'Basic transport' },
+                { id: 'jeep', name: 'Jeep', emoji: '🚙', speed: 1.5, cost: 1000, desc: 'Faster with cargo' },
+                { id: 'helicopter', name: 'Helicopter', emoji: '🚁', speed: 3, cost: 2500, desc: 'Fly anywhere' },
+                { id: 'boat', name: 'Research Boat', emoji: '🚢', speed: 2, cost: 1500, desc: 'Ocean expeditions' },
+                { id: 'submarine', name: 'Submarine', emoji: '🔱', speed: 1.5, cost: 5000, desc: 'Deep sea diving' }
+            ]
+        };
+
+        this.inputMap = {};
+        this.isPaused = false;
+        this.isInSanctuary = false;
+        this.lastSave = 0;
+        this.eventTimer = 0;
+        this.incomeTimer = 0;
+
+        this.init();
+    }
+
+    async init() {
+        this.loadGame();
+        this.setupInput();
+        await this.initBabylon();
+        this.generateQuests();
+        this.updateUI();
+
+        document.getElementById('loadingScreen').style.display = 'none';
+
+        // Auto-save loop
+        setInterval(() => this.autoSave(), 30000);
+        // Income loop
+        setInterval(() => this.processIncome(), 60000);
+        // Event loop
+        setInterval(() => this.checkEvents(), 60000);
+        // XP check
+        setInterval(() => this.checkLevelUp(), 1000);
+    }
+
+    async initBabylon() {
+        this.engine = new BABYLON.Engine(this.canvas, true, { preserveDrawingBuffer: true, stencil: true });
+
+        this.scene = new BABYLON.Scene(this.engine);
+        this.scene.clearColor = new BABYLON.Color3(0.5, 0.7, 0.9);
+        this.scene.gravity = new BABYLON.Vector3(0, -0.9, 0);
+        this.scene.collisionsEnabled = true;
+
+        // Camera
+        this.camera = new BABYLON.ArcRotateCamera('camera', -Math.PI / 2, Math.PI / 3, 20, BABYLON.Vector3.Zero(), this.scene);
+        this.camera.attachControl(this.canvas, true);
+        this.camera.lowerRadiusLimit = 8;
+        this.camera.upperRadiusLimit = 40;
+        this.camera.upperBetaLimit = Math.PI / 2.2;
+
+        // Lighting
+        const hemiLight = new BABYLON.HemisphericLight('hemi', new BABYLON.Vector3(0, 1, 0), this.scene);
+        hemiLight.intensity = 0.6;
+
+        this.dirLight = new BABYLON.DirectionalLight('dir', new BABYLON.Vector3(-1, -2, -1), this.scene);
+        this.dirLight.intensity = 0.8;
+        this.dirLight.position = new BABYLON.Vector3(20, 40, 20);
+
+        // Shadows
+        this.shadowGenerator = new BABYLON.ShadowGenerator(1024, this.dirLight);
+        this.shadowGenerator.useBlurExponentialShadowMap = true;
+
+        // Fog
+        this.scene.fogMode = BABYLON.Scene.FOGMODE_EXP;
+        this.scene.fogDensity = 0.02;
+        this.scene.fogColor = new BABYLON.Color3(0.5, 0.7, 0.9);
+
+        // Player
+        this.createPlayer();
+
+        // Load initial island
+        this.loadIsland(this.state.currentIsland);
+
+        // Render loop
+        this.engine.runRenderLoop(() => {
+            if (!this.isPaused && this.scene) {
+                this.update();
+                this.scene.render();
+            }
+        });
+
+        window.addEventListener('resize', () => this.engine.resize());
+    }
+
+    createPlayer() {
+        this.player = BABYLON.MeshBuilder.CreateCapsule('player', { height: 2, radius: 0.5 }, this.scene);
+        this.player.position.y = 1;
+        this.player.checkCollisions = true;
+
+        const mat = new BABYLON.StandardMaterial('playerMat', this.scene);
+        mat.diffuseColor = new BABYLON.Color3(0.2, 0.6, 0.3);
+        mat.emissiveColor = new BABYLON.Color3(0.1, 0.3, 0.15);
+        this.player.material = mat;
+
+        this.shadowGenerator.addShadowCaster(this.player);
+
+        // Camera follow
+        this.camera.lockedTarget = this.player;
+    }
+
+    loadIsland(islandId) {
+        // Clear existing
+        this.islandMeshes.forEach(m => m.dispose());
+        this.fossilMeshes.forEach(m => m.dispose());
+        this.resourceMeshes.forEach(m => m.dispose());
+        this.dinoMeshes.forEach(m => m.dispose());
+        this.islandMeshes = [];
+        this.fossilMeshes = [];
+        this.resourceMeshes = [];
+        this.dinoMeshes = [];
+
+        const island = this.config.islands[islandId];
+        const biome = island.biome;
+
+        // Set fog color based on biome
+        const biomeColors = {
+            plains: [0.5, 0.7, 0.9],
+            jungle: [0.3, 0.5, 0.3],
+            volcanic: [0.6, 0.3, 0.2],
+            swamp: [0.4, 0.5, 0.4],
+            desert: [0.8, 0.7, 0.5],
+            frozen: [0.7, 0.8, 0.9],
+            prehistoric: [0.5, 0.6, 0.4],
+            mythic: [0.4, 0.2, 0.5]
+        };
+        const c = biomeColors[biome] || biomeColors.plains;
+        this.scene.fogColor = new BABYLON.Color3(c[0], c[1], c[2]);
+        this.scene.clearColor = new BABYLON.Color3(c[0], c[1], c[2]);
+
+        // Ground
+        const ground = BABYLON.MeshBuilder.CreateGround('ground', { width: 100, height: 100, subdivisions: 50 }, this.scene);
+
+        // Procedural terrain
+        const positions = ground.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+        for (let i = 0; i < positions.length; i += 3) {
+            const x = positions[i];
+            const z = positions[i + 2];
+            const dist = Math.sqrt(x * x + z * z);
+            if (dist < 45) {
+                let height = Math.sin(x * 0.1) * Math.cos(z * 0.1) * 2;
+                height += Math.sin(x * 0.3 + z * 0.2) * 0.5;
+                if (biome === 'volcanic') height += Math.max(0, 5 - dist * 0.3);
+                if (biome === 'frozen') height *= 1.5;
+                positions[i + 1] = height;
+            } else {
+                positions[i + 1] = -5;
+            }
+        }
+        ground.updateVerticesData(BABYLON.VertexBuffer.PositionKind, positions);
+        ground.receiveShadows = true;
+        ground.checkCollisions = true;
+
+        const groundMat = new BABYLON.StandardMaterial('groundMat', this.scene);
+        const groundColors = {
+            plains: [0.3, 0.6, 0.2],
+            jungle: [0.15, 0.4, 0.1],
+            volcanic: [0.3, 0.2, 0.15],
+            swamp: [0.25, 0.35, 0.2],
+            desert: [0.7, 0.6, 0.3],
+            frozen: [0.8, 0.9, 0.95],
+            prehistoric: [0.35, 0.45, 0.25],
+            mythic: [0.3, 0.2, 0.4]
+        };
+        const gc = groundColors[biome] || groundColors.plains;
+        groundMat.diffuseColor = new BABYLON.Color3(gc[0], gc[1], gc[2]);
+        groundMat.specularColor = new BABYLON.Color3(0.1, 0.1, 0.1);
+        ground.material = groundMat;
+        this.islandMeshes.push(ground);
+
+        // Trees/rocks based on biome
+        this.populateBiome(biome);
+
+        // Spawn fossils
+        this.spawnFossils(islandId);
+
+        // Spawn resources
+        this.spawnResources(biome);
+
+        // Spawn decorative dinos
+        this.spawnAmbientDinos(biome);
+
+        // Reset player position
+        this.player.position = new BABYLON.Vector3(0, 5, 0);
+
+        this.showToast(`🏝️ ${island.name}`);
+    }
+
+    populateBiome(biome) {
+        const treeCount = biome === 'jungle' ? 80 : biome === 'desert' ? 10 : 40;
+        const rockCount = biome === 'volcanic' ? 50 : 20;
+
+        for (let i = 0; i < treeCount; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 5 + Math.random() * 35;
+            const x = Math.cos(angle) * dist;
+            const z = Math.sin(angle) * dist;
+
+            const tree = this.createTree(biome, x, z);
+            if (tree) this.islandMeshes.push(tree);
+        }
+
+        for (let i = 0; i < rockCount; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 5 + Math.random() * 35;
+            const x = Math.cos(angle) * dist;
+            const z = Math.sin(angle) * dist;
+
+            const rock = this.createRock(biome, x, z);
+            if (rock) this.islandMeshes.push(rock);
+        }
+    }
+
+    createTree(biome, x, z) {
+        const height = 2 + Math.random() * 3;
+        const trunk = BABYLON.MeshBuilder.CreateCylinder('trunk', { height: height, diameter: 0.4 }, this.scene);
+        trunk.position = new BABYLON.Vector3(x, height / 2, z);
+
+        const trunkMat = new BABYLON.StandardMaterial('trunkMat', this.scene);
+        trunkMat.diffuseColor = new BABYLON.Color3(0.4, 0.25, 0.1);
+        trunk.material = trunkMat;
+
+        let foliage;
+        if (biome === 'frozen') {
+            foliage = BABYLON.MeshBuilder.CreateCylinder('foliage', { height: 2, diameterTop: 0, diameterBottom: 2 }, this.scene);
+            const fm = new BABYLON.StandardMaterial('fm', this.scene);
+            fm.diffuseColor = new BABYLON.Color3(0.8, 0.9, 0.95);
+            foliage.material = fm;
+        } else if (biome === 'desert') {
+            foliage = BABYLON.MeshBuilder.CreateSphere('foliage', { diameter: 1.5 }, this.scene);
+            const fm = new BABYLON.StandardMaterial('fm', this.scene);
+            fm.diffuseColor = new BABYLON.Color3(0.4, 0.5, 0.2);
+            foliage.material = fm;
+        } else {
+            foliage = BABYLON.MeshBuilder.CreateSphere('foliage', { diameter: 2 + Math.random() }, this.scene);
+            const fm = new BABYLON.StandardMaterial('fm', this.scene);
+            const g = 0.4 + Math.random() * 0.3;
+            fm.diffuseColor = new BABYLON.Color3(0.1, g, 0.1);
+            foliage.material = fm;
+        }
+        foliage.position = new BABYLON.Vector3(x, height + 0.5, z);
+
+        const merged = BABYLON.Mesh.MergeMeshes([trunk, foliage], true, true, undefined, false, true);
+        if (merged) {
+            merged.checkCollisions = true;
+            this.shadowGenerator.addShadowCaster(merged);
+        }
+        return merged || trunk;
+    }
+
+    createRock(biome, x, z) {
+        const size = 0.5 + Math.random() * 1.5;
+        const rock = BABYLON.MeshBuilder.CreatePolyhedron('rock', { type: 1, size: size }, this.scene);
+        rock.position = new BABYLON.Vector3(x, size * 0.5, z);
+        rock.rotation = new BABYLON.Vector3(Math.random(), Math.random(), Math.random());
+
+        const mat = new BABYLON.StandardMaterial('rockMat', this.scene);
+        if (biome === 'volcanic') {
+            mat.diffuseColor = new BABYLON.Color3(0.3, 0.1, 0.05);
+            mat.emissiveColor = new BABYLON.Color3(0.1, 0.02, 0);
+        } else if (biome === 'frozen') {
+            mat.diffuseColor = new BABYLON.Color3(0.7, 0.8, 0.9);
+        } else if (biome === 'desert') {
+            mat.diffuseColor = new BABYLON.Color3(0.6, 0.5, 0.3);
+        } else {
+            mat.diffuseColor = new BABYLON.Color3(0.4, 0.4, 0.4);
+        }
+        rock.material = mat;
+        rock.checkCollisions = true;
+        this.shadowGenerator.addShadowCaster(rock);
+        return rock;
+    }
+
+    spawnFossils(islandId) {
+        const island = this.config.islands[islandId];
+        const fossilCount = 8 + islandId * 3;
+
+        for (let i = 0; i < fossilCount; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 8 + Math.random() * 30;
+            const x = Math.cos(angle) * dist;
+            const z = Math.sin(angle) * dist;
+
+            const fossilType = this.getRandomFossilForIsland(islandId);
+            const fossil = BABYLON.MeshBuilder.CreateBox('fossil', { size: 0.6 }, this.scene);
+            fossil.position = new BABYLON.Vector3(x, 0.3, z);
+            fossil.rotation.y = Math.random() * Math.PI;
+
+            const mat = new BABYLON.StandardMaterial('fossilMat', this.scene);
+            mat.diffuseColor = new BABYLON.Color3(0.8, 0.7, 0.5);
+            mat.emissiveColor = new BABYLON.Color3(0.1, 0.08, 0.02);
+            fossil.material = mat;
+
+            // Glow effect
+            const gl = new BABYLON.HighlightLayer('hl', this.scene);
+            gl.addMesh(fossil, new BABYLON.Color3(1, 0.8, 0.2));
+
+            fossil.metadata = { type: 'fossil', fossilType: fossilType.id, id: `fossil_${islandId}_${i}` };
+            this.fossilMeshes.push(fossil);
+        }
+    }
+
+    getRandomFossilForIsland(islandId) {
+        const weights = {
+            0: { teeth: 40, vertebrae: 30, claws: 15, eggs: 10, skull: 4, dna: 1 },
+            1: { teeth: 30, vertebrae: 25, claws: 20, eggs: 15, skull: 7, dna: 3 },
+            2: { teeth: 25, vertebrae: 20, claws: 25, eggs: 15, skull: 10, dna: 5 },
+            3: { teeth: 20, vertebrae: 20, claws: 20, eggs: 20, skull: 12, dna: 8 },
+            4: { teeth: 15, vertebrae: 15, claws: 20, eggs: 20, skull: 18, dna: 12 },
+            5: { teeth: 10, vertebrae: 15, claws: 15, eggs: 20, skull: 20, dna: 20 },
+            6: { teeth: 10, vertebrae: 10, claws: 15, eggs: 15, skull: 25, dna: 25 },
+            7: { teeth: 5, vertebrae: 10, claws: 10, eggs: 15, skull: 25, dna: 35 }
+        };
+
+        const w = weights[islandId] || weights[0];
+        const total = Object.values(w).reduce((a, b) => a + b, 0);
+        let r = Math.random() * total;
+
+        for (const [type, weight] of Object.entries(w)) {
+            r -= weight;
+            if (r <= 0) return this.config.fossils.find(f => f.id === type);
+        }
+        return this.config.fossils[0];
+    }
+
+    spawnResources(biome) {
+        const resourceTypes = biome === 'jungle' ? ['wood', 'leaves', 'wood', 'leaves'] :
+                             biome === 'volcanic' ? ['stone', 'metal', 'stone'] :
+                             biome === 'desert' ? ['stone', 'stone', 'metal'] :
+                             biome === 'frozen' ? ['stone', 'wood'] :
+                             ['wood', 'leaves', 'stone', 'meat'];
+
+        for (let i = 0; i < 15; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 5 + Math.random() * 35;
+            const x = Math.cos(angle) * dist;
+            const z = Math.sin(angle) * dist;
+
+            const resType = resourceTypes[Math.floor(Math.random() * resourceTypes.length)];
+            const res = BABYLON.MeshBuilder.CreateSphere('resource', { diameter: 0.5 }, this.scene);
+            res.position = new BABYLON.Vector3(x, 0.25, z);
+
+            const mat = new BABYLON.StandardMaterial('resMat', this.scene);
+            const colors = {
+                wood: [0.5, 0.35, 0.2], leaves: [0.2, 0.6, 0.2], stone: [0.5, 0.5, 0.5],
+                metal: [0.6, 0.6, 0.7], meat: [0.7, 0.3, 0.3], fuel: [0.8, 0.6, 0.1]
+            };
+            const c = colors[resType] || [0.5, 0.5, 0.5];
+            mat.diffuseColor = new BABYLON.Color3(c[0], c[1], c[2]);
+            res.material = mat;
+
+            res.metadata = { type: 'resource', resourceType: resType };
+            this.resourceMeshes.push(res);
+        }
+    }
+
+    spawnAmbientDinos(biome) {
+        const dinoEmojis = {
+            plains: ['🦕', '🦖'],
+            jungle: ['🦎', '🐊'],
+            volcanic: ['🦖', '🐉'],
+            swamp: ['🐊', '🦎'],
+            desert: ['🦕', '🐪'],
+            frozen: ['🐧', '🦭'],
+            prehistoric: ['🦖', '🦕', '🐉'],
+            mythic: ['🐉', '🦕', '🐋']
+        };
+
+        const emojis = dinoEmojis[biome] || dinoEmojis.plains;
+        const count = 3 + Math.floor(Math.random() * 4);
+
+        for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 10 + Math.random() * 25;
+            const x = Math.cos(angle) * dist;
+            const z = Math.sin(angle) * dist;
+
+            const dino = BABYLON.MeshBuilder.CreateBox('ambientDino', { width: 1.5, height: 1, depth: 2.5 }, this.scene);
+            dino.position = new BABYLON.Vector3(x, 0.5, z);
+
+            const mat = new BABYLON.StandardMaterial('dinoMat', this.scene);
+            const hue = Math.random();
+            mat.diffuseColor = new BABYLON.Color3(0.3 + hue * 0.4, 0.4 + Math.random() * 0.3, 0.2 + Math.random() * 0.3);
+            dino.material = mat;
+
+            dino.metadata = { type: 'ambientDino', emoji: emojis[Math.floor(Math.random() * emojis.length)] };
+            this.dinoMeshes.push(dino);
+
+            // Simple wander animation
+            const anim = new BABYLON.Animation('wander', 'position.x', 30, BABYLON.Animation.ANIMATIONTYPE_FLOAT, BABYLON.Animation.ANIMATIONLOOPMODE_CYCLE);
+            const keys = [
+                { frame: 0, value: x },
+                { frame: 100, value: x + (Math.random() - 0.5) * 10 },
+                { frame: 200, value: x }
+            ];
+            anim.setKeys(keys);
+            dino.animations.push(anim);
+            this.scene.beginAnimation(dino, 0, 200, true, 0.5 + Math.random());
+        }
+    }
+
+    setupInput() {
+        this.scene.onPointerObservable.add((pointerInfo) => {
+            if (pointerInfo.type === BABYLON.PointerEventTypes.POINTERDOWN) {
+                const pickResult = this.scene.pick(this.scene.pointerX, this.scene.pointerY);
+                if (pickResult.hit && pickResult.pickedMesh && pickResult.pickedMesh.metadata) {
+                    this.handleInteraction(pickResult.pickedMesh);
+                }
+            }
+        });
+
+        window.addEventListener('keydown', (e) => {
+            this.inputMap[e.key.toLowerCase()] = true;
+            if (e.code === 'Space') this.gatherAtPosition();
+        });
+        window.addEventListener('keyup', (e) => {
+            this.inputMap[e.key.toLowerCase()] = false;
+        });
+    }
+
+    handleInteraction(mesh) {
+        const meta = mesh.metadata;
+        const dist = BABYLON.Vector3.Distance(this.player.position, mesh.position);
+
+        if (dist > 5) {
+            this.showToast('Too far away! Get closer.');
+            return;
+        }
+
+        if (meta.type === 'fossil') {
+            this.collectFossil(mesh, meta.fossilType);
+        } else if (meta.type === 'resource') {
+            this.collectResource(mesh, meta.resourceType);
+        } else if (meta.type === 'ambientDino') {
+            this.showToast(`${meta.emoji} A wild dinosaur! Keep your distance.`);
+            this.addXP(5);
+        }
+    }
+
+    collectFossil(mesh, fossilType) {
+        const fossil = this.config.fossils.find(f => f.id === fossilType);
+        if (!fossil) return;
+
+        // Check pickaxe bonus
+        let bonus = 1;
+        if (this.state.research['pickaxe2']) bonus = 2;
+        else if (this.state.research['pickaxe1']) bonus = 1.5;
+
+        const amount = Math.floor(bonus);
+        this.addToInventory(fossil.id, amount);
+
+        if (!this.state.discoveredFossils.includes(fossil.id)) {
+            this.state.discoveredFossils.push(fossil.id);
+        }
+
+        // Remove mesh
+        mesh.dispose();
+        this.fossilMeshes = this.fossilMeshes.filter(m => m !== mesh);
+
+        // Effects
+        this.createParticleBurst(mesh.position, new BABYLON.Color3(0.8, 0.7, 0.4));
+        this.showDiscovery(fossil.emoji, `${fossil.name} Found!`, `Collected ${amount} ${fossil.name}`);
+
+        this.addXP(fossil.value);
+        this.updateQuests('fossil', fossil.id);
+        this.updateUI();
+    }
+
+    collectResource(mesh, resourceType) {
+        const resource = this.config.resources.find(r => r.id === resourceType);
+        if (!resource) return;
+
+        const amount = 1 + Math.floor(Math.random() * 3);
+        this.addToInventory(resource.id, amount);
+
+        mesh.dispose();
+        this.resourceMeshes = this.resourceMeshes.filter(m => m !== mesh);
+
+        this.createParticleBurst(mesh.position, new BABYLON.Color3(0.3, 0.7, 0.3));
+        this.showToast(`+${amount} ${resource.emoji} ${resource.name}`);
+
+        this.addXP(3);
+        this.updateQuests('resource', resource.id);
+        this.updateUI();
+    }
+
+    gatherAtPosition() {
+        const pos = this.player.position;
+
+        // Check nearby fossils
+        for (const mesh of this.fossilMeshes) {
+            if (BABYLON.Vector3.Distance(pos, mesh.position) < 4) {
+                this.handleInteraction(mesh);
+                return;
+            }
+        }
+
+        // Check nearby resources
+        for (const mesh of this.resourceMeshes) {
+            if (BABYLON.Vector3.Distance(pos, mesh.position) < 4) {
+                this.handleInteraction(mesh);
+                return;
+            }
+        }
+
+        // Random gather
+        const resources = ['wood', 'stone', 'leaves'];
+        const res = resources[Math.floor(Math.random() * resources.length)];
+        this.addToInventory(res, 1);
+        this.showToast(`+1 ${res}`);
+        this.addXP(1);
+    }
+
+    createParticleBurst(position, color) {
+        const particleSystem = new BABYLON.ParticleSystem('particles', 50, this.scene);
+        particleSystem.particleTexture = new BABYLON.Texture('https://www.babylonjs-playground.com/textures/flare.png', this.scene);
+        particleSystem.emitter = position;
+        particleSystem.minEmitBox = new BABYLON.Vector3(-0.5, 0, -0.5);
+        particleSystem.maxEmitBox = new BABYLON.Vector3(0.5, 0, 0.5);
+        particleSystem.color1 = new BABYLON.Color4(color.r, color.g, color.b, 1);
+        particleSystem.color2 = new BABYLON.Color4(color.r, color.g, color.b, 0.5);
+        particleSystem.minSize = 0.1;
+        particleSystem.maxSize = 0.4;
+        particleSystem.minLifeTime = 0.3;
+        particleSystem.maxLifeTime = 1;
+        particleSystem.emitRate = 100;
+        particleSystem.gravity = new BABYLON.Vector3(0, 2, 0);
+        particleSystem.direction1 = new BABYLON.Vector3(-1, 1, -1);
+        particleSystem.direction2 = new BABYLON.Vector3(1, 2, 1);
+        particleSystem.targetStopDuration = 0.5;
+        particleSystem.start();
+
+        setTimeout(() => particleSystem.dispose(), 1000);
+    }
+
+    update() {
+        if (!this.player || this.isPaused) return;
+
+        const speed = 0.15 * (this.config.vehicles.find(v => v.id === this.state.currentVehicle)?.speed || 1);
+        let moveVector = BABYLON.Vector3.Zero();
+
+        if (this.inputMap['w'] || this.inputMap['arrowup']) moveVector.z += speed;
+        if (this.inputMap['s'] || this.inputMap['arrowdown']) moveVector.z -= speed;
+        if (this.inputMap['a'] || this.inputMap['arrowleft']) moveVector.x -= speed;
+        if (this.inputMap['d'] || this.inputMap['arrowright']) moveVector.x += speed;
+
+        if (moveVector.length() > 0) {
+            moveVector.normalize().scaleInPlace(speed);
+            this.player.position.addInPlace(moveVector);
+
+            // Keep player on ground
+            const groundHeight = this.getGroundHeight(this.player.position.x, this.player.position.z);
+            this.player.position.y = Math.max(groundHeight + 1, 0.5);
+
+            // Rotate player to face movement
+            const angle = Math.atan2(moveVector.x, moveVector.z);
+            this.player.rotation.y = angle;
+        }
+
+        // Day/night cycle
+        const time = Date.now() * 0.0001;
+        const sunHeight = Math.sin(time);
+        this.dirLight.direction = new BABYLON.Vector3(Math.cos(time) * 0.5, -sunHeight, Math.sin(time) * 0.5);
+
+        if (sunHeight < 0) {
+            this.scene.clearColor = new BABYLON.Color3(0.05, 0.05, 0.15);
+            this.dirLight.intensity = 0.1;
+        } else {
+            this.dirLight.intensity = 0.8;
+        }
+    }
+
+    getGroundHeight(x, z) {
+        return Math.sin(x * 0.1) * Math.cos(z * 0.1) * 2 + Math.sin(x * 0.3 + z * 0.2) * 0.5;
+    }
+
+    move(direction) {
+        this.inputMap['arrow' + direction] = true;
+    }
+
+    stopMove() {
+        this.inputMap['arrowup'] = false;
+        this.inputMap['arrowdown'] = false;
+        this.inputMap['arrowleft'] = false;
+        this.inputMap['arrowright'] = false;
+    }
+
+    // ==================== GAME SYSTEMS ====================
+
+    addToInventory(itemId, amount) {
+        if (!this.state.inventory[itemId]) this.state.inventory[itemId] = 0;
+        this.state.inventory[itemId] += amount;
+    }
+
+    removeFromInventory(itemId, amount) {
+        if (!this.state.inventory[itemId]) return false;
+        if (this.state.inventory[itemId] < amount) return false;
+        this.state.inventory[itemId] -= amount;
+        if (this.state.inventory[itemId] <= 0) delete this.state.inventory[itemId];
+        return true;
+    }
+
+    addXP(amount) {
+        this.state.xp += amount;
+        if (this.state.xp >= this.state.xpToNext) {
+            this.levelUp();
+        }
+        this.updateUI();
+    }
+
+    levelUp() {
+        this.state.level++;
+        this.state.xp -= this.state.xpToNext;
+        this.state.xpToNext = Math.floor(this.state.xpToNext * 1.2);
+        this.state.coins += 5;
+        this.state.cash += 100;
+
+        this.showDiscovery('⭐', `Level ${this.state.level}!`, 'You grew stronger! +💵100 +🪙5');
+        this.checkIslandUnlocks();
+        this.updateUI();
+    }
+
+    checkLevelUp() {
+        if (this.state.xp >= this.state.xpToNext) {
+            this.levelUp();
+        }
+    }
+
+    checkIslandUnlocks() {
+        for (const island of this.config.islands) {
+            if (this.state.level >= island.unlockLevel && !this.state.unlockedIslands.includes(island.id)) {
+                this.state.unlockedIslands.push(island.id);
+                this.showDiscovery('🏝️', `${island.name} Unlocked!`, island.desc);
+            }
+        }
+    }
+
+    processIncome() {
+        let income = 0;
+        for (const dino of this.state.dinosaurs) {
+            const dinoData = this.config.dinosaurs.find(d => d.id === dino.type);
+            if (dinoData) income += dinoData.income;
+        }
+
+        // Building bonuses
+        for (const building of this.state.buildings) {
+            const bData = this.config.buildings.find(b => b.id === building.type);
+            if (bData) {
+                income += bData.rating * 2;
+                this.state.sanctuaryRating += bData.rating * 0.1;
+            }
+        }
+
+        this.state.cash += Math.floor(income);
+        this.state.visitorCount = Math.floor(this.state.sanctuaryRating * 2);
+        this.updateUI();
+    }
+
+    checkEvents() {
+        if (Math.random() > 0.3) return;
+
+        const events = [
+            { name: 'Volcanic Eruption 🌋', desc: 'Rare resources exposed!', effect: () => { this.spawnResources('volcanic'); this.addXP(50); } },
+            { name: 'Thunder Storm ⚡', desc: 'Visibility reduced, but fossils glow!', effect: () => { this.addXP(20); } },
+            { name: 'Meteor Shower ☄️', desc: 'Rare fossils everywhere!', effect: () => { this.spawnFossils(this.state.currentIsland); this.addXP(30); } },
+            { name: 'Supply Drop 📦', desc: 'Free resources!', effect: () => { this.addToInventory('meat', 10); this.addToInventory('leaves', 10); this.showToast('+10 Meat & Leaves'); } },
+            { name: 'Wildfire 🔥', desc: 'New paths opened!', effect: () => { this.addXP(25); } }
+        ];
+
+        const event = events[Math.floor(Math.random() * events.length)];
+        this.triggerEvent(event);
+    }
+
+    triggerEvent(event) {
+        const notif = document.getElementById('eventNotification');
+        document.getElementById('eventTitle').textContent = event.name;
+        document.getElementById('eventDesc').textContent = event.desc;
+        notif.classList.add('active');
+
+        event.effect();
+
+        setTimeout(() => notif.classList.remove('active'), 5000);
+    }
+
+    // ==================== QUEST SYSTEM ====================
+
+    generateQuests() {
+        const questTemplates = [
+            { type: 'fossil', target: 'teeth', name: 'Tooth Collector', desc: 'Collect dinosaur teeth', required: 5, reward: { cash: 100, xp: 50 } },
+            { type: 'fossil', target: 'vertebrae', name: 'Bone Hunter', desc: 'Find vertebrae fossils', required: 3, reward: { cash: 150, xp: 75 } },
+            { type: 'resource', target: 'wood', name: 'Lumberjack', desc: 'Gather wood', required: 10, reward: { cash: 50, xp: 30 } },
+            { type: 'resource', target: 'stone', name: 'Rock Hound', desc: 'Mine stone', required: 10, reward: { cash: 50, xp: 30 } },
+            { type: 'explore', target: null, name: 'Explorer', desc: 'Visit a new island', required: 1, reward: { cash: 200, xp: 100 } },
+            { type: 'build', target: null, name: 'Builder', desc: 'Construct a building', required: 1, reward: { cash: 300, xp: 100 } }
+        ];
+
+        if (this.state.quests.length === 0) {
+            for (let i = 0; i < 3; i++) {
+                const template = questTemplates[Math.floor(Math.random() * questTemplates.length)];
+                this.state.quests.push({
+                    ...template,
+                    id: `quest_${Date.now()}_${i}`,
+                    progress: 0,
+                    completed: false
+                });
+            }
+        }
+    }
+
+    updateQuests(type, target) {
+        for (const quest of this.state.quests) {
+            if (quest.completed) continue;
+            if (quest.type === type && (quest.target === null || quest.target === target)) {
+                quest.progress++;
+                if (quest.progress >= quest.required) {
+                    quest.completed = true;
+                    this.state.cash += quest.reward.cash;
+                    this.addXP(quest.reward.xp);
+                    this.showToast(`📜 Quest Complete: ${quest.name}! +💵${quest.reward.cash}`);
+
+                    // Replace completed quest
+                    setTimeout(() => this.refreshQuests(), 2000);
+                }
+            }
+        }
+        this.renderQuests();
+    }
+
+    refreshQuests() {
+        this.state.quests = this.state.quests.filter(q => !q.completed);
+        this.generateQuests();
+        this.renderQuests();
+    }
+
+    // ==================== RESEARCH SYSTEM ====================
+
+    unlockResearch(researchId) {
+        const research = this.config.research.find(r => r.id === researchId);
+        if (!research) return;
+
+        if (this.state.research[researchId]) {
+            this.showToast('Already researched!');
+            return;
+        }
+
+        if (research.requires && !this.state.research[research.requires]) {
+            this.showToast('Prerequisite needed!');
+            return;
+        }
+
+        if (this.state.cash < research.cost) {
+            this.showToast('Not enough cash!');
+            return;
+        }
+
+        this.state.cash -= research.cost;
+        this.state.research[researchId] = true;
+
+        // Apply effects
+        if (researchId === 'jeep') this.state.vehicles.jeep = true;
+        if (researchId === 'heli') this.state.vehicles.helicopter = true;
+
+        this.showDiscovery('🔬', `${research.name} Researched!`, research.desc);
+        this.addXP(research.cost / 5);
+        this.renderResearch();
+        this.updateUI();
+    }
+
+    // ==================== SANCTUARY SYSTEM ====================
+
+    buildBuilding(buildingId, slot) {
+        const building = this.config.buildings.find(b => b.id === buildingId);
+        if (!building) return;
+
+        if (this.state.cash < building.cost) {
+            this.showToast('Not enough cash!');
+            return;
+        }
+
+        if (this.state.buildings.find(b => b.slot === slot)) {
+            this.showToast('Slot already occupied!');
+            return;
+        }
+
+        this.state.cash -= building.cost;
+        this.state.buildings.push({ type: buildingId, slot: slot, level: 1 });
+        this.state.sanctuaryRating += building.rating;
+
+        this.showToast(`🏗️ Built ${building.name}!`);
+        this.updateQuests('build', null);
+        this.renderSanctuary();
+        this.updateUI();
+    }
+
+    // ==================== HATCHING SYSTEM ====================
+
+    hatchDinosaur(dinoId) {
+        const dino = this.config.dinosaurs.find(d => d.id === dinoId);
+        if (!dino) return;
+
+        // Check requirements
+        for (const [req, amount] of Object.entries(dino.requirements)) {
+            if (!this.state.inventory[req] || this.state.inventory[req] < amount) {
+                this.showToast(`Need ${amount} ${req}!`);
+                return;
+            }
+        }
+
+        // Check if already have
+        if (this.state.dinosaurs.find(d => d.type === dinoId)) {
+            this.showToast('Already have this dinosaur!');
+            return;
+        }
+
+        // Consume resources
+        for (const [req, amount] of Object.entries(dino.requirements)) {
+            this.removeFromInventory(req, amount);
+        }
+
+        this.state.dinosaurs.push({
+            type: dinoId,
+            name: dino.name,
+            health: 100,
+            happiness: 100,
+            hunger: 100,
+            hatched: Date.now()
+        });
+
+        this.showDiscovery('🥚', `${dino.name} Hatched!`, `A ${dino.rarity} dinosaur joins your sanctuary!`);
+        this.addXP(dino.appeal);
+        this.updateUI();
+        this.renderDinosaurs();
+    }
+
+    // ==================== VEHICLE SYSTEM ====================
+
+    setVehicle(vehicleId) {
+        if (!this.state.vehicles[vehicleId]) {
+            this.showToast('Vehicle not unlocked!');
+            return;
+        }
+        this.state.currentVehicle = vehicleId;
+        this.showToast(`🚙 Now using ${this.config.vehicles.find(v => v.id === vehicleId)?.name}`);
+        this.closeAllPanels();
+    }
+
+    // ==================== UI RENDERING ====================
+
+    updateUI() {
+        document.getElementById('hudLevel').textContent = this.state.level;
+        document.getElementById('hudXP').style.width = `${(this.state.xp / this.state.xpToNext) * 100}%`;
+        document.getElementById('hudCash').textContent = this.state.cash;
+        document.getElementById('hudCoins').textContent = this.state.coins;
+        document.getElementById('hudDinos').textContent = this.state.dinosaurs.length;
+
+        if (this.state.buildings.length > 0) {
+            document.getElementById('visitorPanel').style.display = 'flex';
+            document.getElementById('hudVisitors').textContent = this.state.visitorCount;
+            document.getElementById('hudIncome').textContent = this.state.sanctuaryRating * 2;
+        }
+    }
+
+    renderInventory() {
+        const grid = document.getElementById('inventoryGrid');
+        grid.innerHTML = '';
+
+        const allItems = [
+            ...this.config.fossils.map(f => ({ ...f, category: 'fossil' })),
+            ...this.config.resources.map(r => ({ ...r, category: 'resource' }))
+        ];
+
+        for (const item of allItems) {
+            const count = this.state.inventory[item.id] || 0;
+            const div = document.createElement('div');
+            div.className = 'inv-item';
+            div.innerHTML = `
+                <div class="item-icon">${item.emoji}</div>
+                <div class="item-name">${item.name}</div>
+                <div class="item-count">${count}</div>
+            `;
+            grid.appendChild(div);
+        }
+    }
+
+    renderDinosaurs() {
+        const grid = document.getElementById('dinoGrid');
+        grid.innerHTML = '';
+
+        for (const dino of this.config.dinosaurs) {
+            const owned = this.state.dinosaurs.find(d => d.type === dino.id);
+            const canHatch = this.canHatch(dino.id);
+
+            const div = document.createElement('div');
+            div.className = 'dino-card';
+            if (owned) div.style.borderColor = '#4caf50';
+
+            let reqText = '';
+            for (const [req, amount] of Object.entries(dino.requirements)) {
+                const have = this.state.inventory[req] || 0;
+                reqText += `<div style="font-size:0.7rem;color:${have >= amount ? '#81c784' : '#aaa'}">${req}: ${have}/${amount}</div>`;
+            }
+
+            div.innerHTML = `
+                <div class="dino-avatar">${dino.emoji}</div>
+                <h4>${dino.name}</h4>
+                <span class="rarity rarity-${dino.rarity}">${dino.rarity.toUpperCase()}</span>
+                <div class="dino-stats">
+                    <div>💵 ${dino.income}/min</div>
+                    <div>⭐ Appeal: ${dino.appeal}</div>
+                    ${owned ? '<div style="color:#4caf50">✅ Owned</div>' : reqText}
+                </div>
+            `;
+
+            if (!owned && canHatch) {
+                div.style.cursor = 'pointer';
+                div.onclick = () => this.hatchDinosaur(dino.id);
+            } else if (!owned) {
+                div.style.opacity = '0.6';
+            }
+
+            grid.appendChild(div);
+        }
+    }
+
+    canHatch(dinoId) {
+        const dino = this.config.dinosaurs.find(d => d.id === dinoId);
+        if (!dino) return false;
+        for (const [req, amount] of Object.entries(dino.requirements)) {
+            if (!this.state.inventory[req] || this.state.inventory[req] < amount) return false;
+        }
+        return true;
+    }
+
+    renderResearch() {
+        const tree = document.getElementById('researchTree');
+        tree.innerHTML = '';
+
+        const branches = { survival: '🔥 Survival', biology: '🧬 Biology', engineering: '⚙️ Engineering', security: '🛡️ Security' };
+
+        for (const [branchId, branchName] of Object.entries(branches)) {
+            const branchDiv = document.createElement('div');
+            branchDiv.className = 'research-branch';
+            branchDiv.innerHTML = `<div class="branch-title">${branchName}</div>`;
+
+            const items = this.config.research.filter(r => r.branch === branchId);
+            for (const item of items) {
+                const unlocked = this.state.research[item.id];
+                const locked = item.requires && !this.state.research[item.requires];
+
+                const itemDiv = document.createElement('div');
+                itemDiv.className = `research-item ${unlocked ? 'unlocked' : ''} ${locked ? 'locked' : ''}`;
+                itemDiv.innerHTML = `
+                    <div class="research-info">
+                        <h4>${item.name} ${unlocked ? '✅' : ''}</h4>
+                        <p>${item.desc}</p>
+                    </div>
+                    <div class="research-cost">
+                        <span class="cost-tag">💵 ${item.cost}</span>
+                        ${!unlocked && !locked ? '<button class="menu-btn" style="padding:5px 15px;font-size:0.8rem;min-width:auto;">Unlock</button>' : ''}
+                    </div>
+                `;
+
+                if (!unlocked && !locked) {
+                    itemDiv.onclick = () => this.unlockResearch(item.id);
+                }
+
+                branchDiv.appendChild(itemDiv);
+            }
+
+            tree.appendChild(branchDiv);
+        }
+    }
+
+    renderSanctuary() {
+        const grid = document.getElementById('sanctuaryGrid');
+        grid.innerHTML = '';
+
+        document.getElementById('sanctuaryRating').textContent = `⭐ ${Math.floor(this.state.sanctuaryRating)}`;
+        document.getElementById('sanctuaryVisitors').textContent = this.state.visitorCount;
+        document.getElementById('sanctuaryIncome').textContent = this.state.sanctuaryRating * 2;
+
+        for (let i = 0; i < 36; i++) {
+            const cell = document.createElement('div');
+            cell.className = 'sanctuary-cell';
+
+            const building = this.state.buildings.find(b => b.slot === i);
+            if (building) {
+                cell.classList.add('occupied');
+                const bData = this.config.buildings.find(b => b.id === building.type);
+                cell.textContent = bData.emoji;
+                cell.title = bData.name;
+            } else {
+                cell.textContent = '+';
+                cell.onclick = () => this.showBuildingShop(i);
+            }
+
+            grid.appendChild(cell);
+        }
+
+        // Building list
+        const list = document.getElementById('buildingList');
+        list.innerHTML = '';
+        for (const building of this.config.buildings) {
+            const div = document.createElement('div');
+            div.className = 'building-option';
+            div.innerHTML = `
+                <div class="b-icon">${building.emoji}</div>
+                <div class="b-info">
+                    <h4>${building.name}</h4>
+                    <p>${building.desc}</p>
+                </div>
+                <div class="b-cost">💵 ${building.cost}</div>
+            `;
+            list.appendChild(div);
+        }
+    }
+
+    showBuildingShop(slot) {
+        const buildingId = prompt('Enter building ID (fence, platform, center, hotel, lab, hatchery, ranch, farm, decoration):');
+        if (buildingId) this.buildBuilding(buildingId, slot);
+    }
+
+    renderIslands() {
+        const list = document.getElementById('islandList');
+        list.innerHTML = '';
+
+        for (const island of this.config.islands) {
+            const unlocked = this.state.unlockedIslands.includes(island.id);
+            const selected = this.state.currentIsland === island.id;
+
+            const div = document.createElement('div');
+            div.className = `island-option ${unlocked ? '' : 'locked'} ${selected ? 'selected' : ''}`;
+            div.innerHTML = `
+                <div class="island-icon">${island.emoji}</div>
+                <div class="island-info">
+                    <h4>${island.name} ${selected ? '(Current)' : ''}</h4>
+                    <p>${island.desc}</p>
+                    <p style="font-size:0.75rem;color:#aaa;">Unlock: Level ${island.unlockLevel}</p>
+                </div>
+            `;
+
+            if (unlocked) {
+                div.onclick = () => {
+                    this.state.currentIsland = island.id;
+                    this.loadIsland(island.id);
+                    this.closeAllPanels();
+                    this.updateQuests('explore', null);
+                };
+            }
+
+            list.appendChild(div);
+        }
+    }
+
+    renderQuests() {
+        const list = document.getElementById('questList');
+        list.innerHTML = '';
+
+        for (const quest of this.state.quests) {
+            const div = document.createElement('div');
+            div.className = 'quest-item';
+            const pct = Math.min(100, (quest.progress / quest.required) * 100);
+            div.innerHTML = `
+                <h4>${quest.completed ? '✅ ' : ''}${quest.name}</h4>
+                <p style="font-size:0.85rem;color:#aaa;">${quest.desc}</p>
+                <div class="quest-progress">
+                    <div class="quest-progress-bar" style="width: ${pct}%"></div>
+                </div>
+                <div style="display:flex;justify-content:space-between;margin-top:4px;">
+                    <span style="font-size:0.8rem;">${quest.progress}/${quest.required}</span>
+                    <span class="quest-reward">💵 ${quest.reward.cash} | ⭐ ${quest.reward.xp} XP</span>
+                </div>
+            `;
+            list.appendChild(div);
+        }
+    }
+
+    renderVehicles() {
+        const list = document.getElementById('vehicleList');
+        list.innerHTML = '';
+
+        for (const vehicle of this.config.vehicles) {
+            const unlocked = this.state.vehicles[vehicle.id];
+            const selected = this.state.currentVehicle === vehicle.id;
+
+            const div = document.createElement('div');
+            div.className = `island-option ${unlocked ? '' : 'locked'} ${selected ? 'selected' : ''}`;
+            div.innerHTML = `
+                <div class="island-icon">${vehicle.emoji}</div>
+                <div class="island-info">
+                    <h4>${vehicle.name} ${selected ? '(Active)' : ''}</h4>
+                    <p>${vehicle.desc}</p>
+                    <p style="font-size:0.75rem;color:#aaa;">Speed: ${vehicle.speed}x</p>
+                </div>
+                ${!unlocked ? `<div class="b-cost">💵 ${vehicle.cost}</div>` : ''}
+            `;
+
+            if (unlocked) {
+                div.onclick = () => this.setVehicle(vehicle.id);
+            }
+
+            list.appendChild(div);
+        }
+    }
+
+    // ==================== SAVE SYSTEM ====================
+
+    saveGame() {
+        const saveData = {
+            state: this.state,
+            timestamp: Date.now()
+        };
+        localStorage.setItem('paleoquest_save', JSON.stringify(saveData));
+        this.lastSave = Date.now();
+    }
+
+    loadGame() {
+        try {
+            const saveData = localStorage.getItem('paleoquest_save');
+            if (saveData) {
+                const parsed = JSON.parse(saveData);
+                if (parsed.state) {
+                    this.state = { ...this.state, ...parsed.state };
+                    // Ensure arrays exist
+                    if (!this.state.unlockedIslands) this.state.unlockedIslands = [0];
+                    if (!this.state.discoveredFossils) this.state.discoveredFossils = [];
+                    if (!this.state.buildings) this.state.buildings = [];
+                    if (!this.state.dinosaurs) this.state.dinosaurs = [];
+                    if (!this.state.research) this.state.research = {};
+                    if (!this.state.vehicles) this.state.vehicles = { atv: true };
+                    if (!this.state.quests) this.state.quests = [];
+                    if (!this.state.achievements) this.state.achievements = [];
+                }
+            }
+        } catch (e) {
+            console.error('Load failed:', e);
+        }
+    }
+
+    autoSave() {
+        this.saveGame();
+        this.showToast('💾 Auto-saved');
+    }
+
+    exportSave() {
+        const saveData = localStorage.getItem('paleoquest_save');
+        if (!saveData) {
+            this.showToast('No save data found!');
+            return;
+        }
+        const blob = new Blob([saveData], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'paleoquest_save.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        this.showToast('📤 Save exported!');
+    }
+
+    importSave() {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json';
+        input.onchange = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    if (data.state) {
+                        localStorage.setItem('paleoquest_save', JSON.stringify(data));
+                        this.loadGame();
+                        this.showToast('📥 Save imported! Reloading...');
+                        setTimeout(() => location.reload(), 1500);
+                    }
+                } catch (err) {
+                    this.showToast('Invalid save file!');
+                }
+            };
+            reader.readAsText(file);
+        };
+        input.click();
+    }
+
+    resetGame() {
+        if (confirm('Are you sure? All progress will be lost!')) {
+            localStorage.removeItem('paleoquest_save');
+            location.reload();
+        }
+    }
+
+    // ==================== UI MANAGEMENT ====================
+
+    startGame() {
+        document.getElementById('mainMenu').classList.add('hidden');
+        document.getElementById('hud').classList.add('active');
+        document.getElementById('actionBar').classList.add('active');
+
+        // Show touch controls on mobile
+        if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+            document.getElementById('touchControls').classList.add('active');
+        }
+
+        this.isPaused = false;
+        this.updateUI();
+    }
+
+    returnToMenu() {
+        this.saveGame();
+        location.reload();
+    }
+
+    togglePause() {
+        this.isPaused = !this.isPaused;
+        const pauseMenu = document.getElementById('pauseMenu');
+        const overlay = document.getElementById('modalOverlay');
+
+        if (this.isPaused) {
+            pauseMenu.classList.add('active');
+            overlay.classList.add('active');
+        } else {
+            this.closeAllPanels();
+        }
+    }
+
+    showPanel(panelId) {
+        this.closeAllPanels();
+        document.getElementById(panelId).classList.add('active');
+        document.getElementById('modalOverlay').classList.add('active');
+
+        // Render panel content
+        if (panelId === 'inventoryPanel') this.renderInventory();
+        if (panelId === 'dinoPanel') this.renderDinosaurs();
+        if (panelId === 'researchPanel') this.renderResearch();
+        if (panelId === 'sanctuaryPanel') this.renderSanctuary();
+        if (panelId === 'islandPanel') this.renderIslands();
+        if (panelId === 'questPanel') this.renderQuests();
+        if (panelId === 'vehiclePanel') this.renderVehicles();
+    }
+
+    togglePanel(panelId) {
+        const panel = document.getElementById(panelId);
+        if (panel.classList.contains('active')) {
+            this.closeAllPanels();
+        } else {
+            this.showPanel(panelId);
+        }
+    }
+
+    closeAllPanels() {
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        document.getElementById('modalOverlay').classList.remove('active');
+        this.isPaused = false;
+    }
+
+    showToast(message) {
+        const existing = document.querySelector('.toast');
+        if (existing) existing.remove();
+
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.textContent = message;
+        document.body.appendChild(toast);
+
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    showDiscovery(icon, title, desc) {
+        const popup = document.getElementById('discoveryPopup');
+        document.getElementById('discoveryIcon').textContent = icon;
+        document.getElementById('discoveryTitle').textContent = title;
+        document.getElementById('discoveryDesc').textContent = desc;
+        popup.classList.add('active');
+        this.isPaused = true;
+    }
+
+    closeDiscovery() {
+        document.getElementById('discoveryPopup').classList.remove('active');
+        this.isPaused = false;
+    }
+}
+
+// ==================== INITIALIZATION ====================
+
+let game;
+window.addEventListener('DOMContentLoaded', () => {
+    game = new PaleoQuest();
+});
+
+// Prevent context menu on long press (mobile)
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+// PWA Service Worker (inline)
+if ('serviceWorker' in navigator) {
+    const swCode = `
+        self.addEventListener('install', e => self.skipWaiting());
+        self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+        self.addEventListener('fetch', e => e.respondWith(fetch(e.request).catch(() => new Response('Offline'))));
+    `;
+    const blob = new Blob([swCode], { type: 'application/javascript' });
+    const swUrl = URL.createObjectURL(blob);
+    navigator.serviceWorker.register(swUrl).catch(() => {});
+}
+    </script>
+</body>
+</html>
